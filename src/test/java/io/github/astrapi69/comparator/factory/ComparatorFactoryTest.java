@@ -522,11 +522,14 @@ public class ComparatorFactoryTest
 	 * @param description
 	 *            the name of the case
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator in the test, not in the method source: PIT counts what the
+	 *            method source runs as covered by the first invocation alone, and runs only that
+	 *            one against the mutants of a factory method, so a factory method that returned
+	 *            null for another row would go unnoticed
 	 * @param sortedWords
 	 *            the words sorted with the comparator
 	 */
-	record BeanPropertyOrder(String description, Comparator<String> comparator,
+	record BeanPropertyOrder(String description, Supplier<Comparator<String>> comparator,
 		List<String> sortedWords) {
 		@Override
 		public String toString()
@@ -549,19 +552,22 @@ public class ComparatorFactoryTest
 		final List<String> descendingNullLast = Arrays.asList("c", "b", "a", null);
 		final List<String> ascendingNullFirst = Arrays.asList(null, "a", "b", "c");
 		final List<String> descendingNullFirst = Arrays.asList(null, "c", "b", "a");
-		return Stream.of(new BeanPropertyOrder("function alone: ascending, the null last",
-			ComparatorFactory.newBeanPropertyComparator(Function.identity()), ascendingNullLast),
+		return Stream.of(
+			new BeanPropertyOrder("function alone: ascending, the null last",
+				() -> ComparatorFactory.newBeanPropertyComparator(Function.identity()),
+				ascendingNullLast),
 			new BeanPropertyOrder("nulls last, ascending true: ascending",
-				ComparatorFactory.newBeanPropertyComparator(Function.identity(), false, true),
+				() -> ComparatorFactory.newBeanPropertyComparator(Function.identity(), false, true),
 				ascendingNullLast),
 			new BeanPropertyOrder("nulls last, ascending false: descending",
-				ComparatorFactory.newBeanPropertyComparator(Function.identity(), false, false),
+				() -> ComparatorFactory.newBeanPropertyComparator(Function.identity(), false,
+					false),
 				descendingNullLast),
 			new BeanPropertyOrder("nulls first, ascending true: ascending",
-				ComparatorFactory.newBeanPropertyComparator(Function.identity(), true, true),
+				() -> ComparatorFactory.newBeanPropertyComparator(Function.identity(), true, true),
 				ascendingNullFirst),
 			new BeanPropertyOrder("nulls first, ascending false: descending",
-				ComparatorFactory.newBeanPropertyComparator(Function.identity(), true, false),
+				() -> ComparatorFactory.newBeanPropertyComparator(Function.identity(), true, false),
 				descendingNullFirst));
 	}
 
@@ -579,7 +585,7 @@ public class ComparatorFactoryTest
 	{
 		final List<String> words = Arrays.asList("b", null, "c", "a");
 
-		words.sort(order.comparator());
+		words.sort(order.comparator().get());
 
 		assertEquals(order.sortedWords(), words);
 	}
@@ -598,8 +604,8 @@ public class ComparatorFactoryTest
 	public void testNewBeanPropertyComparatorEqualProperties(final BeanPropertyOrder order)
 	{
 		// another instance, equal to b, so that the comparison does not end at the same instance
-		assertEquals(0, order.comparator().compare("b", new String("b")), "two equal words");
-		assertEquals(0, order.comparator().compare(null, null), "two nulls");
+		assertEquals(0, order.comparator().get().compare("b", new String("b")), "two equal words");
+		assertEquals(0, order.comparator().get().compare(null, null), "two nulls");
 	}
 
 	/**

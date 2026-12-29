@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,7 +50,10 @@ public class StringLengthComparatorTest
 	 * @param description
 	 *            the name of the case
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator in the test, not in the method source: PIT counts what the
+	 *            method source runs as covered by the first invocation alone, and runs only that
+	 *            one against the mutants of a factory method, so a factory method that returned
+	 *            null for another row would go unnoticed
 	 * @param object
 	 *            the first string
 	 * @param compareWithObject
@@ -57,8 +61,8 @@ public class StringLengthComparatorTest
 	 * @param expectedSign
 	 *            the sign of the result: -1, 0 or 1
 	 */
-	record LengthComparison(String description, Comparator<String> comparator, String object,
-		String compareWithObject, int expectedSign) {
+	record LengthComparison(String description, Supplier<Comparator<String>> comparator,
+		String object, String compareWithObject, int expectedSign) {
 		@Override
 		public String toString()
 		{
@@ -82,13 +86,13 @@ public class StringLengthComparatorTest
 	 * @param name
 	 *            the name of the comparator
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator
 	 * @param sortOrder
 	 *            the sort order the comparator was created with
 	 * @return the cases
 	 */
-	static Stream<LengthComparison> order(final String name, final Comparator<String> comparator,
-		final SortOrder sortOrder)
+	static Stream<LengthComparison> order(final String name,
+		final Supplier<Comparator<String>> comparator, final SortOrder sortOrder)
 	{
 		final boolean ascending = sortOrder == SortOrder.ASCENDING;
 		// another instance, equal to ALEX, so that the comparison does not end at the same instance
@@ -121,13 +125,13 @@ public class StringLengthComparatorTest
 	 * @param name
 	 *            the name of the comparator
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator
 	 * @param nullIsGreaterThan
 	 *            the flag the comparator was created with
 	 * @return the cases
 	 */
-	static Stream<LengthComparison> nulls(final String name, final Comparator<String> comparator,
-		final boolean nullIsGreaterThan)
+	static Stream<LengthComparison> nulls(final String name,
+		final Supplier<Comparator<String>> comparator, final boolean nullIsGreaterThan)
 	{
 		return Stream.of(
 			new LengthComparison(
@@ -151,26 +155,26 @@ public class StringLengthComparatorTest
 	static Stream<LengthComparison> lengthComparisons()
 	{
 		return Stream.of(
-			order("new StringLengthComparator()", new StringLengthComparator(),
+			order("new StringLengthComparator()", () -> new StringLengthComparator(),
 				SortOrder.ASCENDING),
 			order("new StringLengthComparator(ASCENDING)",
-				new StringLengthComparator(SortOrder.ASCENDING), SortOrder.ASCENDING),
+				() -> new StringLengthComparator(SortOrder.ASCENDING), SortOrder.ASCENDING),
 			order("new StringLengthComparator(DESCENDING)",
-				new StringLengthComparator(SortOrder.DESCENDING), SortOrder.DESCENDING),
-			order("of()", StringLengthComparator.of(), SortOrder.ASCENDING),
-			nulls("of()", StringLengthComparator.of(), true),
-			order("of(false)", StringLengthComparator.of(false), SortOrder.ASCENDING),
-			nulls("of(false)", StringLengthComparator.of(false), false),
-			order("of(ASCENDING)", StringLengthComparator.of(SortOrder.ASCENDING),
+				() -> new StringLengthComparator(SortOrder.DESCENDING), SortOrder.DESCENDING),
+			order("of()", () -> StringLengthComparator.of(), SortOrder.ASCENDING),
+			nulls("of()", () -> StringLengthComparator.of(), true),
+			order("of(false)", () -> StringLengthComparator.of(false), SortOrder.ASCENDING),
+			nulls("of(false)", () -> StringLengthComparator.of(false), false),
+			order("of(ASCENDING)", () -> StringLengthComparator.of(SortOrder.ASCENDING),
 				SortOrder.ASCENDING),
-			nulls("of(ASCENDING)", StringLengthComparator.of(SortOrder.ASCENDING), true),
-			order("of(DESCENDING)", StringLengthComparator.of(SortOrder.DESCENDING),
+			nulls("of(ASCENDING)", () -> StringLengthComparator.of(SortOrder.ASCENDING), true),
+			order("of(DESCENDING)", () -> StringLengthComparator.of(SortOrder.DESCENDING),
 				SortOrder.DESCENDING),
-			nulls("of(DESCENDING)", StringLengthComparator.of(SortOrder.DESCENDING), true),
-			order("of(DESCENDING, false)", StringLengthComparator.of(SortOrder.DESCENDING, false),
-				SortOrder.DESCENDING),
-			nulls("of(DESCENDING, false)", StringLengthComparator.of(SortOrder.DESCENDING, false),
-				false))
+			nulls("of(DESCENDING)", () -> StringLengthComparator.of(SortOrder.DESCENDING), true),
+			order("of(DESCENDING, false)",
+				() -> StringLengthComparator.of(SortOrder.DESCENDING, false), SortOrder.DESCENDING),
+			nulls("of(DESCENDING, false)",
+				() -> StringLengthComparator.of(SortOrder.DESCENDING, false), false))
 			.flatMap(Function.identity());
 	}
 
@@ -186,8 +190,8 @@ public class StringLengthComparatorTest
 	@MethodSource("lengthComparisons")
 	public void testCompareOrder(final LengthComparison comparison)
 	{
-		assertEquals(comparison.expectedSign(), Integer.signum(
-			comparison.comparator().compare(comparison.object(), comparison.compareWithObject())));
+		assertEquals(comparison.expectedSign(), Integer.signum(comparison.comparator().get()
+			.compare(comparison.object(), comparison.compareWithObject())));
 	}
 
 	/**
@@ -196,11 +200,14 @@ public class StringLengthComparatorTest
 	 * @param description
 	 *            the name of the case
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator in the test, not in the method source: PIT counts what the
+	 *            method source runs as covered by the first invocation alone, and runs only that
+	 *            one against the mutants of a factory method, so a factory method that returned
+	 *            null for another row would go unnoticed
 	 * @param sortedStrings
 	 *            the strings sorted with the comparator
 	 */
-	record SortedStrings(String description, Comparator<String> comparator,
+	record SortedStrings(String description, Supplier<Comparator<String>> comparator,
 		List<String> sortedStrings) {
 		@Override
 		public String toString()
@@ -219,10 +226,10 @@ public class StringLengthComparatorTest
 	{
 		return Stream.of(
 			new SortedStrings("of(): Billy, Alex, Leon, the longer first, then the natural order",
-				StringLengthComparator.of(), List.of(BILLY, ALEX, LEON)),
+				() -> StringLengthComparator.of(), List.of(BILLY, ALEX, LEON)),
 			new SortedStrings(
 				"of(DESCENDING): Billy, Leon, Alex, the longer first, then the natural order reversed",
-				StringLengthComparator.of(SortOrder.DESCENDING), List.of(BILLY, LEON, ALEX)));
+				() -> StringLengthComparator.of(SortOrder.DESCENDING), List.of(BILLY, LEON, ALEX)));
 	}
 
 	/**
@@ -238,7 +245,7 @@ public class StringLengthComparatorTest
 	{
 		final List<String> strings = new ArrayList<>(List.of(LEON, ALEX, BILLY));
 
-		strings.sort(sorted.comparator());
+		strings.sort(sorted.comparator().get());
 
 		assertEquals(sorted.sortedStrings(), strings);
 	}

@@ -30,6 +30,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -238,7 +239,10 @@ public class DateComparatorTest extends BaseComparatorTestCase<Date>
 	 * @param description
 	 *            the name of the case
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator in the test, not in the method source: PIT counts what the
+	 *            method source runs as covered by the first invocation alone, and runs only that
+	 *            one against the mutants of a factory method, so a factory method that returned
+	 *            null for another row would go unnoticed
 	 * @param date
 	 *            the first date
 	 * @param compareWithDate
@@ -246,7 +250,7 @@ public class DateComparatorTest extends BaseComparatorTestCase<Date>
 	 * @param expectedSign
 	 *            the sign of the result: -1, 0 or 1
 	 */
-	record DateComparison(String description, Comparator<Date> comparator, Date date,
+	record DateComparison(String description, Supplier<Comparator<Date>> comparator, Date date,
 		Date compareWithDate, int expectedSign) {
 		@Override
 		public String toString()
@@ -262,13 +266,13 @@ public class DateComparatorTest extends BaseComparatorTestCase<Date>
 	 * @param name
 	 *            the name of the comparator
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator
 	 * @param sortOrder
 	 *            the sort order the comparator sorts in
 	 * @return the cases
 	 */
-	static Stream<DateComparison> order(final String name, final Comparator<Date> comparator,
-		final SortOrder sortOrder)
+	static Stream<DateComparison> order(final String name,
+		final Supplier<Comparator<Date>> comparator, final SortOrder sortOrder)
 	{
 		final boolean ascending = sortOrder == SortOrder.ASCENDING;
 		final Date earlier = new Date(1_000L);
@@ -310,13 +314,14 @@ public class DateComparatorTest extends BaseComparatorTestCase<Date>
 	@SuppressWarnings("deprecation")
 	static Stream<DateComparison> dateComparisons()
 	{
-		return Stream.of(order("new DateComparator()", new DateComparator(), SortOrder.ASCENDING),
-			order("new DateComparator(ASCENDING)", new DateComparator(SortOrder.ASCENDING),
-				SortOrder.ASCENDING),
-			order("new DateComparator(DESCENDING)", new DateComparator(SortOrder.DESCENDING),
-				SortOrder.DESCENDING),
-			order("new DescendingDateComparator()", new DescendingDateComparator(),
-				SortOrder.DESCENDING))
+		return Stream
+			.of(order("new DateComparator()", () -> new DateComparator(), SortOrder.ASCENDING),
+				order("new DateComparator(ASCENDING)",
+					() -> new DateComparator(SortOrder.ASCENDING), SortOrder.ASCENDING),
+				order("new DateComparator(DESCENDING)",
+					() -> new DateComparator(SortOrder.DESCENDING), SortOrder.DESCENDING),
+				order("new DescendingDateComparator()", () -> new DescendingDateComparator(),
+					SortOrder.DESCENDING))
 			.flatMap(Function.identity());
 	}
 
@@ -332,8 +337,8 @@ public class DateComparatorTest extends BaseComparatorTestCase<Date>
 	@MethodSource("dateComparisons")
 	public void testCompareOrder(final DateComparison comparison)
 	{
-		Assertions.assertEquals(comparison.expectedSign(), Integer.signum(
-			comparison.comparator().compare(comparison.date(), comparison.compareWithDate())));
+		Assertions.assertEquals(comparison.expectedSign(), Integer.signum(comparison.comparator()
+			.get().compare(comparison.date(), comparison.compareWithDate())));
 	}
 
 }
