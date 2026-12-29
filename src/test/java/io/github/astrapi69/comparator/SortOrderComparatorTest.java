@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Comparator;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,7 +46,10 @@ public class SortOrderComparatorTest
 	 * @param description
 	 *            the name of the case
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator in the test, not in the method source: PIT counts what the
+	 *            method source runs as covered by the first invocation alone, and runs only that
+	 *            one against the mutants of a factory method, so a factory method that returned
+	 *            null for another row would go unnoticed
 	 * @param object
 	 *            the first number
 	 * @param compareWithObject
@@ -53,8 +57,8 @@ public class SortOrderComparatorTest
 	 * @param expectedSign
 	 *            the sign of the result: -1, 0 or 1
 	 */
-	record NumberComparison(String description, Comparator<Integer> comparator, Integer object,
-		Integer compareWithObject, int expectedSign) {
+	record NumberComparison(String description, Supplier<Comparator<Integer>> comparator,
+		Integer object, Integer compareWithObject, int expectedSign) {
 		@Override
 		public String toString()
 		{
@@ -69,13 +73,13 @@ public class SortOrderComparatorTest
 	 * @param name
 	 *            the name of the comparator
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator
 	 * @param sortOrder
 	 *            the sort order the comparator was created with
 	 * @return the cases
 	 */
-	static Stream<NumberComparison> order(final String name, final Comparator<Integer> comparator,
-		final SortOrder sortOrder)
+	static Stream<NumberComparison> order(final String name,
+		final Supplier<Comparator<Integer>> comparator, final SortOrder sortOrder)
 	{
 		final boolean ascending = sortOrder == SortOrder.ASCENDING;
 		final Integer number = 42;
@@ -109,16 +113,16 @@ public class SortOrderComparatorTest
 	static Stream<NumberComparison> numberComparisons()
 	{
 		return Stream.of(
-			order("new SortOrderComparator()", new SortOrderComparator<Integer>(),
+			order("new SortOrderComparator()", () -> new SortOrderComparator<Integer>(),
 				SortOrder.ASCENDING),
 			order("new SortOrderComparator(ASCENDING)",
-				new SortOrderComparator<Integer>(SortOrder.ASCENDING), SortOrder.ASCENDING),
+				() -> new SortOrderComparator<Integer>(SortOrder.ASCENDING), SortOrder.ASCENDING),
 			order("new SortOrderComparator(DESCENDING)",
-				new SortOrderComparator<Integer>(SortOrder.DESCENDING), SortOrder.DESCENDING),
-			order("of()", SortOrderComparator.of(), SortOrder.ASCENDING),
-			order("of(ASCENDING)", SortOrderComparator.of(SortOrder.ASCENDING),
+				() -> new SortOrderComparator<Integer>(SortOrder.DESCENDING), SortOrder.DESCENDING),
+			order("of()", () -> SortOrderComparator.of(), SortOrder.ASCENDING),
+			order("of(ASCENDING)", () -> SortOrderComparator.of(SortOrder.ASCENDING),
 				SortOrder.ASCENDING),
-			order("of(DESCENDING)", SortOrderComparator.of(SortOrder.DESCENDING),
+			order("of(DESCENDING)", () -> SortOrderComparator.of(SortOrder.DESCENDING),
 				SortOrder.DESCENDING))
 			.flatMap(Function.identity());
 	}
@@ -135,7 +139,7 @@ public class SortOrderComparatorTest
 	@MethodSource("numberComparisons")
 	public void testCompare(final NumberComparison comparison)
 	{
-		assertEquals(comparison.expectedSign(), Integer.signum(
-			comparison.comparator().compare(comparison.object(), comparison.compareWithObject())));
+		assertEquals(comparison.expectedSign(), Integer.signum(comparison.comparator().get()
+			.compare(comparison.object(), comparison.compareWithObject())));
 	}
 }

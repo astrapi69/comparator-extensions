@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,7 +49,10 @@ public class LocaleComparatorTest
 	 * @param description
 	 *            the name of the case
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator in the test, not in the method source: PIT counts what the
+	 *            method source runs as covered by the first invocation alone, and runs only that
+	 *            one against the mutants of a factory method, so a factory method that returned
+	 *            null for another row would go unnoticed
 	 * @param object
 	 *            the first locale
 	 * @param compareWithObject
@@ -56,8 +60,8 @@ public class LocaleComparatorTest
 	 * @param expectedSign
 	 *            the sign of the result: -1, 0 or 1
 	 */
-	record LocaleComparison(String description, Comparator<Locale> comparator, Locale object,
-		Locale compareWithObject, int expectedSign) {
+	record LocaleComparison(String description, Supplier<Comparator<Locale>> comparator,
+		Locale object, Locale compareWithObject, int expectedSign) {
 		@Override
 		public String toString()
 		{
@@ -72,10 +76,11 @@ public class LocaleComparatorTest
 	 * @param name
 	 *            the name of the comparator
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator
 	 * @return the cases
 	 */
-	static Stream<LocaleComparison> order(final String name, final Comparator<Locale> comparator)
+	static Stream<LocaleComparison> order(final String name,
+		final Supplier<Comparator<Locale>> comparator)
 	{
 		return Stream.of(
 			new LocaleComparison(name + ", en_CA with en_CA: zero", comparator, Locale.CANADA,
@@ -93,13 +98,13 @@ public class LocaleComparatorTest
 	 * @param name
 	 *            the name of the comparator
 	 * @param comparator
-	 *            the comparator
+	 *            makes the comparator
 	 * @param nullIsGreaterThan
 	 *            the flag the comparator was created with
 	 * @return the cases
 	 */
-	static Stream<LocaleComparison> nulls(final String name, final Comparator<Locale> comparator,
-		final boolean nullIsGreaterThan)
+	static Stream<LocaleComparison> nulls(final String name,
+		final Supplier<Comparator<Locale>> comparator, final boolean nullIsGreaterThan)
 	{
 		return Stream.of(
 			new LocaleComparison(
@@ -121,10 +126,13 @@ public class LocaleComparatorTest
 	 */
 	static Stream<LocaleComparison> localeComparisons()
 	{
-		return Stream.of(order("new LocaleComparator()", new LocaleComparator()),
-			order("of()", LocaleComparator.of()), nulls("of()", LocaleComparator.of(), false),
-			order("of(true)", LocaleComparator.of(true)),
-			nulls("of(true)", LocaleComparator.of(true), true)).flatMap(Function.identity());
+		return Stream
+			.of(order("new LocaleComparator()", () -> new LocaleComparator()),
+				order("of()", () -> LocaleComparator.of()),
+				nulls("of()", () -> LocaleComparator.of(), false),
+				order("of(true)", () -> LocaleComparator.of(true)),
+				nulls("of(true)", () -> LocaleComparator.of(true), true))
+			.flatMap(Function.identity());
 	}
 
 	/**
@@ -139,8 +147,8 @@ public class LocaleComparatorTest
 	@MethodSource("localeComparisons")
 	public void testCompare(final LocaleComparison comparison)
 	{
-		assertEquals(comparison.expectedSign(), Integer.signum(
-			comparison.comparator().compare(comparison.object(), comparison.compareWithObject())));
+		assertEquals(comparison.expectedSign(), Integer.signum(comparison.comparator().get()
+			.compare(comparison.object(), comparison.compareWithObject())));
 	}
 
 }
