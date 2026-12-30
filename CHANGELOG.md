@@ -1,6 +1,14 @@
 ## Change log
 ----------------------
 
+Version 3.2-SNAPSHOT
+-------------
+
+CHANGED:
+
+- update of gradle to new version 9.9.4
+- update of gradle plugins: test-results-complete to version 1.1, version-catalog-update to 1.1.3
+
 Version 3.1
 -------------
 
