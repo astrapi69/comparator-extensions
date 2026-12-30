@@ -8,6 +8,7 @@ CHANGED:
 
 - update of gradle to new version 9.9.4
 - update of gradle plugins: test-results-complete to version 1.1, version-catalog-update to 1.1.3
+- the javadoc jar holds no web fonts any more, which made it about 4 MB larger; the pages use the fonts of the system
 
 Version 3.1
 -------------
